@@ -32,6 +32,7 @@ enum Categorizer {
         (["tuition", "textbook", "course", "udemy", "coursera", "exam fee"], .education),
         (["bank fee", "atm fee", "late fee", "overdraft", "service charge"], .fees),
         (["petco", "petsmart", "chewy", "vet", "pet food"], .pets),
+        (["donation", "donate", "charity", "gofundme", "red cross", "unicef", "nonprofit", "tithe"], .donations),
         (["cinema", "movie", "steam", "playstation", "xbox", "concert", " bar ", "ticket", "game"], .fun),
         (["amazon", "target", "walmart"], .other),
     ]

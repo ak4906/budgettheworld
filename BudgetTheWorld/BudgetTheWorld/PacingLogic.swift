@@ -50,7 +50,7 @@ enum PacingLogic {
     /// Sum of non-essential ("free to spend") expenses within an interval.
     static func discretionarySpent(entries: [LedgerEntry], essentialCodes: Set<String>, interval: DateInterval) -> Double {
         var total = 0.0
-        for e in entries where e.amount < 0 && !e.isCardPayment {
+        for e in entries where e.amount < 0 && !e.isCardPayment && !e.isTransfer {
             guard interval.contains(e.date) else { continue }
             let isEssential = e.essential ?? essentialCodes.contains(e.category.rawValue)
             if !isEssential { total += -e.amount }

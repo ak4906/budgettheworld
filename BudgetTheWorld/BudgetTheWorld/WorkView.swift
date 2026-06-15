@@ -17,6 +17,7 @@ struct WorkView: View {
     @Query(sort: \LedgerEntry.date, order: .reverse) private var ledger: [LedgerEntry]
 
     @State private var editing: DayRef?
+    @State private var periodOffset = 0    // 0 = the pay period containing today; ± steps between periods
 
     private var settings: AppSettings? { settingsList.first }
 
@@ -62,7 +63,11 @@ struct WorkView: View {
 
     private func periodCard(_ settings: AppSettings) -> some View {
         let cal = Calendar.current
-        let period = settings.upcomingPayPeriod
+        // Default to the pay period CONTAINING today (the one you're working in now) — not the one
+        // whose payday is next. Arrows step ± whole pay periods from there.
+        let refDate = cal.date(byAdding: .day, value: periodOffset * settings.periodLengthDays, to: .now) ?? .now
+        let period = BudgetMath.payPeriod(containing: refDate, anchorStart: settings.periodAnchorStart,
+                                          lengthDays: settings.periodLengthDays, payLagDays: settings.payLagDays, calendar: cal)
         let start = period.start
         let days = WorkLogic.days(from: start, to: period.endExclusive)
         let today = cal.startOfDay(for: .now)
@@ -71,10 +76,27 @@ struct WorkView: View {
         let projected = WorkLogic.paidHours(from: start, to: period.endExclusive, settings: settings, overrides: overrides)
         let projectedGross = projected * settings.hourlyWage
 
-        return Card(title: "This Pay Period", systemImage: "calendar", tint: .blue) {
-            Text("\(start.formatted(.dateTime.month().day())) – \(period.lastDay.formatted(.dateTime.month().day())) · paid \(period.payday.formatted(.dateTime.month().day()))")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+        return Card(title: periodOffset == 0 ? "This Pay Period" : "Pay Period", systemImage: "calendar", tint: .blue) {
+            HStack {
+                Button { periodOffset -= 1 } label: { Image(systemName: "chevron.left").font(.body.weight(.semibold)) }
+                    .buttonStyle(.plain)
+                Spacer()
+                VStack(spacing: 1) {
+                    Text("\(start.formatted(.dateTime.month().day())) – \(period.lastDay.formatted(.dateTime.month().day()))")
+                        .font(.subheadline.weight(.semibold))
+                    Text("paid \(period.payday.formatted(.dateTime.month().day().year()))")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button { periodOffset += 1 } label: { Image(systemName: "chevron.right").font(.body.weight(.semibold)) }
+                    .buttonStyle(.plain)
+            }
+
+            if periodOffset != 0 {
+                Button("Back to current period") { periodOffset = 0 }
+                    .font(.caption)
+                    .frame(maxWidth: .infinity)
+            }
 
             HStack {
                 stat("So far", String(format: "%.1f hrs", hoursSoFar))

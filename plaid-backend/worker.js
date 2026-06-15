@@ -149,15 +149,19 @@ async function sync(env, host, userKey) {
   }
   if (cursor) await env.BTW_KV.put(cursorKey(userKey), cursor);
 
-  // /transactions/sync's `accounts` only lists accounts that had activity in this response,
-  // so a low-traffic account (e.g. savings) can be missing. Pull the authoritative list of
-  // ALL accounts on the item (with balances) from /accounts/get.
+  // /transactions/sync's `accounts` only lists accounts that had activity in this response, so a
+  // low-traffic account (e.g. savings) can be missing. Pull ALL accounts on the item with balances.
+  // Prefer /accounts/balance/get (REAL-TIME from the bank, so a just-made transfer is reflected);
+  // fall back to the cached /accounts/get, then to the accounts that rode along with the sync.
   let allAccounts = accounts;
   try {
-    const acctData = await plaid(host, "/accounts/get", env, { access_token });
-    if (acctData.accounts && acctData.accounts.length) allAccounts = acctData.accounts;
+    const fresh = await plaid(host, "/accounts/balance/get", env, { access_token });
+    if (fresh.accounts && fresh.accounts.length) allAccounts = fresh.accounts;
   } catch (e) {
-    // keep the accounts that rode along with the sync response
+    try {
+      const cached = await plaid(host, "/accounts/get", env, { access_token });
+      if (cached.accounts && cached.accounts.length) allAccounts = cached.accounts;
+    } catch (e2) { /* keep the sync-response accounts */ }
   }
 
   const slim = (t) => ({
@@ -167,6 +171,7 @@ async function sync(env, host, userKey) {
     date: t.date,
     name: t.name,
     merchant_name: t.merchant_name || null,
+    pfc: (t.personal_finance_category && (t.personal_finance_category.detailed || t.personal_finance_category.primary)) || null,
   });
   const slimAccount = (a) => ({
     account_id: a.account_id,

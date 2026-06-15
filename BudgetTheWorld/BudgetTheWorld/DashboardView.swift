@@ -585,8 +585,8 @@ private struct CardChargesView: View {
     @Query(sort: \LedgerEntry.date, order: .reverse) private var ledger: [LedgerEntry]
 
     private var activity: [LedgerEntry] {
-        let lo = Calendar.current.startOfDay(for: card.balanceAnchorDate)
-        return ledger.filter { $0.cardName == card.name && Calendar.current.startOfDay(for: $0.date) >= lo }
+        let lo = Calendar.current.date(byAdding: .day, value: -90, to: Calendar.current.startOfDay(for: .now)) ?? .distantPast
+        return ledger.filter { $0.cardName == card.name && $0.date >= lo }
     }
 
     var body: some View {
@@ -594,12 +594,12 @@ private struct CardChargesView: View {
         List {
             Section {
                 LabeledContent("Balance owed", value: owed.formatted(.currency(code: "USD"))).font(.headline)
-                Text("Charges since \(card.balanceAnchorDate.formatted(.dateTime.month().day().year())) — this is what's reducing your Free to Spend through this card.")
+                Text("What you currently owe on this card — it reduces your Free to Spend. Recent charges and payments are below.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Activity") {
                 if activity.isEmpty {
-                    Text("No charges on this card since the anchor date.").foregroundStyle(.secondary)
+                    Text("No charges on this card in the last 90 days.").foregroundStyle(.secondary)
                 }
                 ForEach(activity) { e in
                     HStack {

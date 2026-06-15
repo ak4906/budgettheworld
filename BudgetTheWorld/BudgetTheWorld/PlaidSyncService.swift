@@ -40,6 +40,7 @@ enum PlaidSyncService {
         let date: String
         let name: String
         let merchant_name: String?
+        let pfc: String?
     }
     private struct Account: Decodable {
         let account_id: String?
@@ -85,6 +86,10 @@ enum PlaidSyncService {
         var kindByAccount: [String: String] = [:]   // "checking" / "savings" / "credit" / "other"
         var cardNameByAccount: [String: String] = [:]
 
+        // Anchor synced balances to the START OF TOMORROW: the bank's reported balance already
+        // includes everything posted up to now, so counting today's synced transactions on top of
+        // it would double-count. Only future-dated entries adjust the balance from here.
+        let balAnchor = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now)) ?? .now
         for a in accounts {
             guard let id = a.account_id else { continue }
             let kind = accountKind(a)
@@ -97,21 +102,21 @@ enum PlaidSyncService {
                     ?? existingCards.first { $0.plaidAccountID == nil && $0.name == (a.name ?? "") }
                 if let card {
                     card.plaidAccountID = id
-                    if sourceOfTruth, let bal = a.current { card.currentBalance = bal; card.balanceAnchorDate = .now }
+                    if sourceOfTruth, let bal = a.current { card.currentBalance = bal; card.balanceAnchorDate = balAnchor }
                     cardNameByAccount[id] = card.name
                 } else {
                     let newCard = CreditCard(name: a.name ?? "Credit Card",
                                              currentBalance: a.current ?? 0,
                                              statementBalance: a.current ?? 0,
-                                             balanceAnchorDate: .now,
+                                             balanceAnchorDate: balAnchor,
                                              plaidAccountID: id)
                     context.insert(newCard)
                     cardNameByAccount[id] = newCard.name
                 }
             case "savings":
-                if sourceOfTruth, let s = settings, let bal = a.current { s.savingsBalance = bal; s.savingsAnchorDate = .now }
+                if sourceOfTruth, let s = settings, let bal = a.current { s.savingsBalance = bal; s.savingsAnchorDate = balAnchor }
             default: // "checking" / "other"
-                if sourceOfTruth, let s = settings, let bal = a.current ?? a.available { s.currentCashBalance = bal; s.balanceAnchorDate = .now }
+                if sourceOfTruth, let s = settings, let bal = a.current ?? a.available { s.currentCashBalance = bal; s.balanceAnchorDate = balAnchor }
             }
         }
 
@@ -146,6 +151,11 @@ enum PlaidSyncService {
 
         var result = SyncResult()
 
+        // A transfer between your own accounts or a credit-card payment: neutral money movement.
+        func transferFlag(_ pfc: String?) -> Bool {
+            guard let p = pfc?.uppercased() else { return false }
+            return p.hasPrefix("TRANSFER_") || p.contains("CREDIT_CARD_PAYMENT") || p.contains("ACCOUNT_TRANSFER")
+        }
         func upsert(_ t: Txn) {
             let date = df.date(from: t.date) ?? .now
             let amount = -t.amount
@@ -162,6 +172,7 @@ enum PlaidSyncService {
                         e.cardName = cardNameByAccount[acctID]
                     }
                 }
+                e.isTransfer = transferFlag(t.pfc)
                 result.updated += 1
             } else {
                 let acctID = t.account_id
@@ -179,7 +190,7 @@ enum PlaidSyncService {
                     purp = rule.purpose
                 }
                 let e = LedgerEntry(date: date, amount: amount, rawDescription: desc,
-                                    category: cat, source: .plaid, cardName: card,
+                                    category: cat, source: .plaid, cardName: card, isTransfer: transferFlag(t.pfc),
                                     subcategory: subc, merchant: merch, purpose: purp,
                                     plaidID: t.transaction_id, accountID: acctID, accountName: acctName)
                 context.insert(e)

@@ -282,6 +282,7 @@ struct TransactionSheet: View {
     @State private var essential: Bool? = nil
     @State private var mealType: MealType? = nil
     @State private var lineItems: [LineItemDTO] = []
+    @State private var isTransfer: Bool = false
 
     init(entry: LedgerEntry?, template: TxnTemplate?) {
         self.entry = entry
@@ -301,6 +302,7 @@ struct TransactionSheet: View {
             _essential = State(initialValue: e.essential)
             _mealType = State(initialValue: e.mealType)
             _lineItems = State(initialValue: e.lineItems)
+            _isTransfer = State(initialValue: e.isTransfer)
             _categoryTouched = State(initialValue: true)
         } else if let t = template {
             _desc = State(initialValue: t.desc)
@@ -437,6 +439,11 @@ struct TransactionSheet: View {
                     }
                     DatePicker("Date", selection: $date, displayedComponents: .date)
                     Toggle("This is income", isOn: $isIncome)
+                }
+                Section {
+                    Toggle("Transfer / card payment", isOn: $isTransfer)
+                } footer: {
+                    Text("Turn on for moving money between your own accounts (e.g. paying your credit card). It updates balances but doesn't count as income or spending.")
                 }
                 if !isIncome {
                     if let last = lastLabeled, subcategory.isEmpty {
@@ -613,12 +620,14 @@ struct TransactionSheet: View {
             e.mealType = mealVal
             e.note = noteVal
             e.lineItems = items
+            e.isTransfer = isTransfer
         } else {
             let new = LedgerEntry(date: date, amount: signed, rawDescription: desc, category: cat,
                                   source: .manual, note: noteVal, cardName: cardName,
                                   subcategory: sub, merchant: merch, area: ar, purpose: purp, essential: ess,
                                   mealType: mealVal)
             new.lineItems = items
+            new.isTransfer = isTransfer
             context.insert(new)
         }
         // Apply to other transactions with the same name (and, for the price scope, the same amount).

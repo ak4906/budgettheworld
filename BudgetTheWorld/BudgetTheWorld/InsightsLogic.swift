@@ -61,7 +61,7 @@ enum InsightsLogic {
         let lo = calendar.startOfDay(for: start)
         let hi = calendar.startOfDay(for: end)
         var totals: [SpendCategory: Double] = [:]
-        for e in entries where e.amount < 0 && !e.isCardPayment {
+        for e in entries where e.amount < 0 && !e.isCardPayment && !e.isTransfer {
             let d = calendar.startOfDay(for: e.date)
             if d >= lo && d <= hi { totals[e.category, default: 0] += -e.amount }
         }
@@ -80,7 +80,7 @@ enum InsightsLogic {
         let hi = calendar.startOfDay(for: end)
         let logged = entries.filter { e in
             let d = calendar.startOfDay(for: e.date)
-            return e.amount > 0 && d >= lo && d <= hi
+            return e.amount > 0 && e.cardName == nil && !e.isTransfer && d >= lo && d <= hi
         }.reduce(0.0) { $0 + $1.amount }
         return pay + logged
     }
@@ -113,7 +113,7 @@ enum InsightsLogic {
     static func needsWantsSavings(entries: [LedgerEntry], income: Double, start: Date, end: Date, overrides: [String: String], calendar: Calendar = .current) -> (needs: Double, wants: Double, savings: Double) {
         let lo = calendar.startOfDay(for: start), hi = calendar.startOfDay(for: end)
         var needs = 0.0, wants = 0.0
-        for e in entries where e.amount < 0 && !e.isCardPayment {
+        for e in entries where e.amount < 0 && !e.isCardPayment && !e.isTransfer {
             let d = calendar.startOfDay(for: e.date)
             guard d >= lo && d <= hi else { continue }
             let cls = entryClass(e, overrides: overrides)
@@ -126,7 +126,7 @@ enum InsightsLogic {
     static func bucketCategories(_ bucket: String, entries: [LedgerEntry], start: Date, end: Date, overrides: [String: String], calendar: Calendar = .current) -> [(label: String, amount: Double)] {
         let lo = calendar.startOfDay(for: start), hi = calendar.startOfDay(for: end)
         var totals: [String: Double] = [:]
-        for e in entries where e.amount < 0 && !e.isCardPayment {
+        for e in entries where e.amount < 0 && !e.isCardPayment && !e.isTransfer {
             let d = calendar.startOfDay(for: e.date)
             guard d >= lo && d <= hi, entryClass(e, overrides: overrides) == bucket else { continue }
             let label = e.subcategory.map { "\(e.category.displayName) · \($0)" } ?? e.category.displayName
@@ -140,7 +140,7 @@ enum InsightsLogic {
         let q = query.lowercased()
         let lo = calendar.startOfDay(for: start), hi = calendar.startOfDay(for: end)
         var sum = 0.0, n = 0
-        for e in entries where e.amount < 0 && !e.isCardPayment {
+        for e in entries where e.amount < 0 && !e.isCardPayment && !e.isTransfer {
             let d = calendar.startOfDay(for: e.date)
             guard d >= lo && d <= hi else { continue }
             let hay = "\(e.rawDescription) \(e.subcategory ?? "") \(e.merchant ?? "") \(e.category.displayName)".lowercased()
@@ -172,7 +172,7 @@ enum InsightsLogic {
             cur.min = Swift.min(cur.min, price); cur.max = Swift.max(cur.max, price)
             byMerchant[m] = cur
         }
-        for e in entries where e.amount < 0 && !e.isCardPayment {
+        for e in entries where e.amount < 0 && !e.isCardPayment && !e.isTransfer {
             let m = merchantName(e)
             if matchesQuery(e, q) {
                 add(-e.amount, m)
@@ -190,7 +190,7 @@ enum InsightsLogic {
         let q = query.lowercased().trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return [] }
         var out: [PricePoint] = []
-        for e in entries where e.amount < 0 && !e.isCardPayment {
+        for e in entries where e.amount < 0 && !e.isCardPayment && !e.isTransfer {
             let m = merchantName(e)
             if matchesQuery(e, q) {
                 out.append(PricePoint(date: e.date, price: -e.amount, merchant: m))
@@ -207,7 +207,7 @@ enum InsightsLogic {
     static func grouped(category: SpendCategory, by key: (LedgerEntry) -> String, entries: [LedgerEntry], start: Date, end: Date, calendar: Calendar = .current) -> [(label: String, amount: Double)] {
         let lo = calendar.startOfDay(for: start), hi = calendar.startOfDay(for: end)
         var totals: [String: Double] = [:]
-        for e in entries where e.category == category && e.amount < 0 && !e.isCardPayment {
+        for e in entries where e.category == category && e.amount < 0 && !e.isCardPayment && !e.isTransfer {
             let d = calendar.startOfDay(for: e.date)
             guard d >= lo && d <= hi else { continue }
             totals[key(e), default: 0] += -e.amount

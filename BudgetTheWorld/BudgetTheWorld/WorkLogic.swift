@@ -58,7 +58,7 @@ extension WorkLogic {
     /// True if a logged/synced deposit represents work pay (a paycheck), as opposed to a gift,
     /// refund, transfer, cash-back, etc. Prefers the income "Source" label; falls back to the
     /// bank description for unlabeled synced income.
-    static func isPaycheckDeposit(_ entry: LedgerEntry) -> Bool {
+    nonisolated static func isPaycheckDeposit(_ entry: LedgerEntry) -> Bool {
         guard entry.amount > 0, entry.category == .income else { return false }
         let src = (entry.subcategory ?? "").lowercased()
         if !src.isEmpty {
@@ -71,7 +71,7 @@ extension WorkLogic {
     }
 
     /// Most-recent real paycheck deposits (actual take-home), newest first.
-    static func recentPaychecks(from entries: [LedgerEntry], limit: Int = 8) -> [LedgerEntry] {
+    nonisolated static func recentPaychecks(from entries: [LedgerEntry], limit: Int = 8) -> [LedgerEntry] {
         Array(entries.filter(isPaycheckDeposit).sorted { $0.date > $1.date }.prefix(limit))
     }
 }

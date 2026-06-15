@@ -175,14 +175,14 @@ struct BalanceCalendar: View {
 
     private func daySpending(on day: Date) -> Double {
         var total = 0.0
-        for e in realEntries(on: day) where e.amount < 0 { total += -e.amount }
+        for e in realEntries(on: day) where e.amount < 0 && !e.isTransfer { total += -e.amount }
         for r in projected(on: day) where r.amount < 0 { total += -r.amount }
         return total
     }
 
     private func dayIncome(on day: Date) -> Double {
         var total = 0.0
-        for e in realEntries(on: day) where e.amount > 0 { total += e.amount }
+        for e in realEntries(on: day) where e.amount > 0 && !e.isTransfer { total += e.amount }
         for r in projected(on: day) where r.amount > 0 { total += r.amount }
         return total
     }

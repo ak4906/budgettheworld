@@ -73,7 +73,7 @@ enum BucketKind: String, Codable, CaseIterable, Identifiable {
 enum SpendCategory: String, Codable, CaseIterable, Identifiable {
     case rent, utilities, groceries, food, transportation, fun, furniture,
          clothing, subscriptions, tech, travel, household, healthcare, personalCare,
-         insurance, gifts, education, fees, pets,
+         insurance, gifts, education, fees, pets, donations,
          savings, income, other
     var id: String { rawValue }
     var displayName: String {
@@ -97,6 +97,7 @@ enum SpendCategory: String, Codable, CaseIterable, Identifiable {
         case .education: "Education"
         case .fees: "Fees & Charges"
         case .pets: "Pets"
+        case .donations: "Donations"
         case .savings: "Savings"
         case .income: "Income"
         case .other: "Other"
@@ -106,7 +107,7 @@ enum SpendCategory: String, Codable, CaseIterable, Identifiable {
     var needsWantsSavings: String {
         switch self {
         case .rent, .utilities, .groceries, .transportation, .healthcare, .insurance, .household, .education, .personalCare, .fees: "Needs"
-        case .food, .fun, .furniture, .other, .clothing, .subscriptions, .tech, .travel, .gifts, .pets: "Wants"
+        case .food, .fun, .furniture, .other, .clothing, .subscriptions, .tech, .travel, .gifts, .pets, .donations: "Wants"
         case .savings: "Savings"
         case .income: "Income"
         }
@@ -133,6 +134,7 @@ enum SpendCategory: String, Codable, CaseIterable, Identifiable {
         case .education: "book.fill"
         case .fees: "building.columns.fill"
         case .pets: "pawprint.fill"
+        case .donations: "heart.circle.fill"
         case .savings: "banknote.fill"
         case .income: "arrow.down.circle.fill"
         case .other: "tag.fill"
@@ -398,6 +400,7 @@ final class LedgerEntry {
     var merchant: String?              // optional store/location (e.g. "Trader Joe's", "Jin Ramen")
     var area: String?                  // optional broader location (e.g. "Hamilton Heights")
     var lineItemsData: Data?           // optional itemized receipt, encoded [LineItemDTO]
+    var isTransfer: Bool = false       // a transfer / card payment — neutral (moves balances, not income/spending)
     var purpose: TxnPurpose?           // optional tag (date / gift / self …); optional so it migrates safely
     var plaidID: String?               // Plaid transaction_id for bank-synced rows (dedup/upsert); nil for manual
     var accountID: String?             // Plaid account_id the synced transaction belongs to
@@ -414,6 +417,7 @@ final class LedgerEntry {
         note: String? = nil,
         cardName: String? = nil,
         isCardPayment: Bool = false,
+        isTransfer: Bool = false,
         subcategory: String? = nil,
         merchant: String? = nil,
         area: String? = nil,
@@ -432,6 +436,7 @@ final class LedgerEntry {
         self.note = note
         self.cardName = cardName
         self.isCardPayment = isCardPayment
+        self.isTransfer = isTransfer
         self.subcategory = subcategory
         self.merchant = merchant
         self.area = area

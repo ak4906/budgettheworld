@@ -126,6 +126,7 @@ extension SpendCategory {
         case .education: .orange
         case .fees: .gray
         case .pets: .brown
+        case .donations: .pink
         case .savings: .mint
         case .income: .green
         case .other: .gray

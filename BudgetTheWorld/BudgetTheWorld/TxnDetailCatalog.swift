@@ -51,6 +51,8 @@ enum TxnDetailCatalog {
             return ["Food", "Vet", "Toys", "Grooming", "Supplies"]
         case .furniture:
             return ["Bed", "Desk", "Chair", "Storage", "Lighting", "Decor"]
+        case .donations:
+            return ["Charity", "Nonprofit", "Religious", "Crowdfunding", "Mutual aid", "Political"]
         case .savings, .income, .other:
             return []
         }
